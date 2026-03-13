@@ -1,0 +1,28 @@
+# Secrets
+.env
+*.env
+
+# Keys and certificates
+*.pem
+*.key
+*.crt
+*.ppk
+id_bear
+id_bear.pub
+
+# Logs
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

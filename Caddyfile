@@ -1,0 +1,50 @@
+# Bear Dev Server — Caddy Configuration
+# Location: /etc/caddy/Caddyfile
+
+pinguin.bearcloud.one {
+    encode zstd gzip
+    reverse_proxy 192.168.1.99:3000
+
+    log {
+        output file /var/log/caddy/pinguin-access.log
+        format json
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+cloud.bearcloud.one {
+    encode zstd gzip
+    reverse_proxy 192.168.1.99:30027
+
+    log {
+        output file /var/log/caddy/cloud-access.log
+        format json
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+scribe.bearcloud.one {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:7860
+
+    log {
+        output file /var/log/caddy/scribe-access.log
+        format json
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}

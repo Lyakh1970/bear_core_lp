@@ -1,0 +1,159 @@
+================================================================================
+BEAR DEV SERVER — Initial state (baseline snapshot)
+================================================================================
+Date:        2026-03-07
+Purpose:     Состояние после миграции системы на NVMe RAID1. Опорный снимок для
+             сравнения при изменениях и диагностике.
+Host:        bear-core-lp
+================================================================================
+
+
+--- 1. hostnamectl -------------------------------------------------------------
+
+$ hostnamectl
+
+ Static hostname: bear-core-lp
+       Icon name: computer-desktop
+         Chassis: desktop 🖥️
+      Machine ID: bd30c7289f7e4a8389bba674b80e1098
+         Boot ID: 0f1ba041cf1f41028d667f6de2cda511
+Operating System: Ubuntu 24.04.4 LTS
+          Kernel: Linux 6.8.0-101-generic
+    Architecture: x86-64
+ Hardware Vendor: ASUS
+  Hardware Model: TUF GAMING B850-E WIFI
+Firmware Version: 1087
+   Firmware Date: Fri 2025-09-19
+    Firmware Age: 5month 2w 3d
+
+
+--- 2. lsblk (диски и разделы) -------------------------------------------------
+
+$ lsblk -o NAME,SIZE,FSTYPE,TYPE,MOUNTPOINT,UUID
+
+NAME          SIZE FSTYPE            TYPE  MOUNTPOIN UUID
+sda           1.8T                   disk
+sdb           1.8T                   disk
+sdc           9.1T                   disk
+sdd           9.1T                   disk
+sde             0B                   disk
+nvme0n1     931.5G                   disk
+├─nvme0n1p1     1G vfat              part  /boot/efi BCFE-5096
+└─nvme0n1p2 930.5G linux_raid_member part            b4ed6fe5-ec69-ba57-0b03-2207ff7b6901
+  └─md0     930.4G ext4              raid1 /         5ec8bf9a-69aa-40d7-b842-131b90dd9e00
+nvme1n1     931.5G                   disk
+├─nvme1n1p1     1G vfat              part            4B7A-28FF
+└─nvme1n1p2 930.5G linux_raid_member part            b4ed6fe5-ec69-ba57-0b03-2207ff7b6901
+  └─md0     930.4G ext4              raid1 /         5ec8bf9a-69aa-40d7-b842-131b90dd9e00
+
+
+--- 3. /proc/mdstat (состояние RAID) -------------------------------------------
+
+$ cat /proc/mdstat
+
+Personalities : [raid1] [raid0] [raid6] [raid5] [raid4] [raid10]
+md0 : active raid1 nvme1n1p2[2] nvme0n1p2[0]
+      975580864 blocks super 1.2 [2/2] [UU]
+      bitmap: 5/8 pages [20KB], 65536KB chunk
+
+unused devices: <none>
+
+
+--- 4. mdadm --detail /dev/md0 ------------------------------------------------
+
+$ sudo mdadm --detail /dev/md0
+
+/dev/md0:
+           Version : 1.2
+     Creation Time : Fri Mar  6 16:07:08 2026
+        Raid Level : raid1
+        Array Size : 975580864 (930.39 GiB 998.99 GB)
+     Used Dev Size : 975580864 (930.39 GiB 998.99 GB)
+      Raid Devices : 2
+     Total Devices : 2
+       Persistence : Superblock is persistent
+
+     Intent Bitmap : Internal
+
+       Update Time : Sat Mar  7 15:04:18 2026
+             State : active
+    Active Devices : 2
+   Working Devices : 2
+    Failed Devices : 0
+     Spare Devices : 0
+
+Consistency Policy : bitmap
+
+              Name : ubuntu:0
+              UUID : b4ed6fe5:ec69ba57:0b032207:ff7b6901
+            Events : 1675
+
+    Number   Major   Minor   RaidDevice State
+       0     259        2        0      active sync   /dev/nvme0n1p2
+       2     259        5        1      active sync   /dev/nvme1n1p2
+
+
+--- 5. efibootmgr (порядок загрузки) -------------------------------------------
+
+$ sudo efibootmgr
+
+BootCurrent: 0000
+Timeout: 1 seconds
+BootOrder: 0000,0001
+Boot0000* Ubuntu        HD(1,GPT,30944e66-9a6d-41d6-b867-75ba7c763417,0x800,0x200000)/File(\EFI\ubuntu\shimx64.efi)
+Boot0001* ubuntu        HD(1,GPT,4a690e49-6ed4-4703-a88f-605e8152f2ce,0x800,0x219800)/File(\EFI\ubuntu\shimx64.efi) File(.)
+
+
+--- 6. ip -br a (сеть) ---------------------------------------------------------
+
+$ ip -br a
+
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+wlp8s0           UP             192.168.1.82/24 metric 600 fe80::52bb:b5ff:feee:3808/64
+
+
+--- 7. systemctl --failed ------------------------------------------------------
+
+$ sudo systemctl --failed
+
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+
+
+--- 8. smartmontools (мониторинг дисков) ---------------------------------------
+
+$ sudo systemctl status smartmontools --no-pager
+
+● smartmontools.service - Self Monitoring and Reporting Technology (SMART) Daemon
+     Loaded: loaded (/usr/lib/systemd/system/smartmontools.service; enabled; preset: enabled)
+     Active: active (running) since Sat 2026-03-07 14:47:24 UTC; 18min ago
+       Docs: man:smartd(8)
+             man:smartd.conf(5)
+   Main PID: 35296 (smartd)
+     Status: "Next check of 6 devices will start at 15:17:24"
+      Tasks: 1 (limit: 76030)
+     Memory: 1.8M (peak: 2.3M)
+        CPU: 22ms
+     CGroup: /system.slice/smartmontools.service
+             └─35296 /usr/sbin/smartd -n
+
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/nvme1, Samsung SSD 980 PRO with Heatsink 1TB, S/N:S6WSNS0W617178W, FW:5B2QGXA7, 1.00 TB
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/nvme1, is SMART capable. Adding to "monitor" list.
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Monitoring 4 ATA/SATA, 0 SCSI/SAS and 2 NVMe devices
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/sda [SAT], state written to /var/lib/smartmontools/smartd.Samsung_SSD_870_EVO_….ata.state
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/sdb [SAT], state written to /var/lib/smartmontools/smartd.Samsung_SSD_870_EVO_….ata.state
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/sdc [SAT], state written to /var/lib/smartmontools/smartd.WDC_WD102KRYZ_01A5AB….ata.state
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/sdd [SAT], state written to /var/lib/smartmontools/smartd.WDC_WD102KRYZ_01A5AB….ata.state
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/nvme0, state written to /var/lib/smartmontools/smartd.Samsung_SSD_990_PRO_1TB-…nvme.state
+Mar 07 14:47:24 bear-core-lp smartd[35296]: Device: /dev/nvme1, state written to /var/lib/smartmontools/smartd.Samsung_SSD_980_PRO_with…nvme.state
+Mar 07 14:47:24 bear-core-lp systemd[1]: Started smartmontools.service - Self Monitoring and Reporting Technology (SMART) Daemon.
+Hint: Some lines were ellipsized, use -l to show in full.
+
+
+================================================================================
+Связанные документы
+================================================================================
+  • BEAR DEV SERVER.md           — решение по распределению данных (SSD/HDD слои)
+  • nvme-raid1-migration.md      — миграция системы на NVMe RAID1 (runbook)
+================================================================================

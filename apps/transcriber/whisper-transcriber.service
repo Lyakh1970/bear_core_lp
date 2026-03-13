@@ -1,0 +1,15 @@
+[Unit]
+Description=Whisper Transcriber
+After=network.target
+
+[Service]
+Type=simple
+User=bear
+WorkingDirectory=/opt/whisper-transcriber
+EnvironmentFile=/opt/whisper-transcriber/.env
+ExecStart=/opt/whisper-transcriber/venv/bin/python /opt/whisper-transcriber/app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
